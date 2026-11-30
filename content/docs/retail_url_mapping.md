@@ -191,3 +191,4 @@
 | `2026-11-27-note_imported_n69344fb0f52d.md` | 【農業総合研究所／吉野家ホールディングス／イオン】サプライチェーン再編・事業集約・CRE戦略に見る次世代店舗マーケティングの最適化 | https://note.com/cool_hyena6987/n/n69344fb0f52d |
 | `2026-11-28-note_imported_n696c3b605b70.md` | 【ツルハ／コスモス薬品／ファミリーマート／Every WiLL】現場DXと物流・売場改革がもたらす小売業界の最新動向 | https://note.com/cool_hyena6987/n/n696c3b605b70 |
 | `2026-11-29-note_imported_ncc866d315219.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（11/29週） | https://note.com/cool_hyena6987/n/ncc866d315219 |
+| `2026-11-30-note_imported_na6606db05932.md` | 【経済産業省／カウシェ／シーネット】ドラッグストア成長と物流DXが切り拓くフィールドマーケティングの新展開 | https://note.com/cool_hyena6987/n/na6606db05932 |
