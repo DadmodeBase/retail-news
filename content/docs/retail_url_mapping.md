@@ -193,3 +193,4 @@
 | `2026-11-29-note_imported_ncc866d315219.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（11/29週） | https://note.com/cool_hyena6987/n/ncc866d315219 |
 | `2026-11-30-note_imported_na6606db05932.md` | 【経済産業省／カウシェ／シーネット】ドラッグストア成長と物流DXが切り拓くフィールドマーケティングの新展開 | https://note.com/cool_hyena6987/n/na6606db05932 |
 | `2026-12-01-note_imported_n79160d9478ee.md` | 【トライアルHD／ライフ／BBリサイクルパートナーズ】小売再編を加速させる独自戦略と店頭サステナビリティの最前線 | https://note.com/cool_hyena6987/n/n79160d9478ee |
+| `2026-12-02-note_imported_n47f01a6cc827.md` | 【SBフレームワークス／マーキュリア／タイミー】物流・サプライチェーンの構造改革と現場効率化の動向 | https://note.com/cool_hyena6987/n/n47f01a6cc827 |
