@@ -194,3 +194,4 @@
 | `2026-11-30-note_imported_na6606db05932.md` | 【経済産業省／カウシェ／シーネット】ドラッグストア成長と物流DXが切り拓くフィールドマーケティングの新展開 | https://note.com/cool_hyena6987/n/na6606db05932 |
 | `2026-12-01-note_imported_n79160d9478ee.md` | 【トライアルHD／ライフ／BBリサイクルパートナーズ】小売再編を加速させる独自戦略と店頭サステナビリティの最前線 | https://note.com/cool_hyena6987/n/n79160d9478ee |
 | `2026-12-02-note_imported_n47f01a6cc827.md` | 【SBフレームワークス／マーキュリア／タイミー】物流・サプライチェーンの構造改革と現場効率化の動向 | https://note.com/cool_hyena6987/n/n47f01a6cc827 |
+| `2026-12-03-note_imported_n76dd6ec522d8.md` | 【ライフ／ミスターマックス／川崎汽船】流通小売の事業戦略見直しとサステナビリティ経営の最新動向 | https://note.com/cool_hyena6987/n/n76dd6ec522d8 |
