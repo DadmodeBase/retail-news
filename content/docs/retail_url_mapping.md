@@ -198,3 +198,4 @@
 | `2026-12-04-note_imported_n109f788be759.md` | 【トライアルHD／SGHD／イオンリテール・花王・コーセー】小売・物流業界における事業戦略とサプライチェーン改革の動向 | https://note.com/cool_hyena6987/n/n109f788be759 |
 | `2026-12-05-note_imported_n8aafba276f68.md` | 【クスリのアオキ／ライフ／LINE WORKS】小売・ドラッグストアにおける業態転換とデジタル現場改革の最前線 | https://note.com/cool_hyena6987/n/n8aafba276f68 |
 | `2026-12-06-note_imported_nb182d74522d9.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/06週） | https://note.com/cool_hyena6987/n/nb182d74522d9 |
+| `2026-12-07-note_imported_nd89622a08db4.md` | 【カインズ／ドン・キホーテ／サンエー】サプライチェーン改革と異業種MD・チャネル再編がもたらす現場マーケティングの進化 | https://note.com/cool_hyena6987/n/nd89622a08db4 |
