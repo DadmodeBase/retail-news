@@ -238,6 +238,9 @@ def generate_weekly_summary(now_jst):
 # noteハッシュタグ
 # ---------------------------------------------------------------------------
 _PROTECTED_MIDDOT_NAMES = [
+    "セブン‐イレブン・ジャパン",
+    "セブン-イレブン・ジャパン",
+    "セブン・イレブン・ジャパン",
     "ドン・キホーテ",
     "セブン・イレブン",
     "セブン‐イレブン",
@@ -251,16 +254,24 @@ _HEADING_IGNORE_WORDS = ("日刊", "週間まとめ", "テスト")
 
 
 def _entity_alias_key(text):
-    """法人格・HD表記ゆれ（例: クリエイトSD と クリエイトSDホールディングス）を同一視するキー"""
+    """法人格・HD表記ゆれ（例: 株式会社ファミリーマート と ファミリーマート、クリエイトSD と クリエイトSDHD）を同一視するキー"""
     key = config.normalize_key(text)
-    for suffix in ("ホールディングス", "HOLDINGS", "HD", "株式会社", "株"):
+    for prefix in ("株式会社", "株"):
+        if key.startswith(prefix) and len(key) > len(prefix):
+            key = key[len(prefix):]
+    for suffix in ("ホールディングス", "HOLDINGS", "HD", "ジャパン", "JAPAN", "株式会社", "株"):
         if key.endswith(suffix) and len(key) > len(suffix):
             key = key[:-len(suffix)]
     return key
 
 
 def _clean_entity_name(name):
-    c = re.sub(r"[#＃!！?？,，.。:：;；\[\]【】]", "", (name or "").strip())
+    c = (name or "").strip()
+    c = re.sub(r"^(?:株式会社|（株）|\(株\))\s*", "", c)
+    c = re.sub(r"\s*(?:株式会社|（株）|\(株\))$", "", c)
+    c = re.sub(r"・ジャパン$", "", c)
+    # noteのハッシュタグで区切り扱いされる記号・ハイフン類を除去
+    c = re.sub(r"[#＃!！?？,，.。:：;；\[\]【】\-‐‑‒–—―－]", "", c)
     return c.strip()
 
 
