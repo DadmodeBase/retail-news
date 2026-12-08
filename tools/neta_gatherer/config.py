@@ -48,6 +48,7 @@ EMAIL_RECEIVER = os.getenv("EMAIL_RECEIVER")
 DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID")
 IS_GITHUB_ACTIONS = bool(os.getenv("GITHUB_ACTIONS"))
 GITHUB_EVENT_NAME = os.getenv("GITHUB_EVENT_NAME", "")
+FORCE_RUN = os.getenv("FORCE_RUN", "").strip().lower() == "true"
 
 # GitHub Actions の schedule（バックアップcron）が大幅遅延して深夜・翌早朝に暴発するのを防ぐ許可時間帯（JST）
 # ※ GAS からの workflow_dispatch やローカル手動実行には適用しない

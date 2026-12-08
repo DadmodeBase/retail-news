@@ -76,7 +76,7 @@ def main():
         # 2. 重複実行ガード（最優先：スキップ時は無駄なRSS同期やコミットを一切走らせない）
         report_filename = f"{date_str}-daily-report.md"
         md_report_path = os.path.join(config.REPORTS_DIR, report_filename)
-        if config.IS_GITHUB_ACTIONS:
+        if config.IS_GITHUB_ACTIONS and not config.FORCE_RUN:
             storage.git_pull()
             if os.path.exists(md_report_path):
                 print(f"[スキップ] 本日分（{date_str}）のレポートは既に生成・保存済みです。")
@@ -86,6 +86,9 @@ def main():
             if published_note:
                 print(f"[スキップ] noteに本日分（{date_str}）の記事が既に公開されています: {published_note.get('url')}")
                 return
+        elif config.IS_GITHUB_ACTIONS and config.FORCE_RUN:
+            print("[強制実行] force_run が指定されたため、重複実行ガードをスキップして新規生成・投稿を実行します。")
+            storage.git_pull()
 
         # 3. note未登録記事の同期（変更パスだけ保持し、後でレポートと一緒に1回でコミットする）
         synced_paths = storage.sync_note_articles()

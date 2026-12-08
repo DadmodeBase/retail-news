@@ -3,6 +3,12 @@ name: Daily Retail News Report
 on:
   # メイン起動: Google Apps Script (tools/neta_gatherer/gas_trigger.gs) から毎日 11:50 JST 頃に定刻実行
   workflow_dispatch:
+    inputs:
+      force_run:
+        description: '本日分が投稿済みでも強制的に記事生成・投稿を実行する'
+        required: false
+        default: false
+        type: boolean
 
   # フォールバック保険: 万一 GAS トリガーが動かなかった日のみ補完（JST 12:30 = UTC 03:30）
   # ※ 既に当日分が公開済みなら数秒でスキップ、深夜・翌早朝まで遅延した場合は時間帯ガードで自動破棄
@@ -49,6 +55,7 @@ jobs:
           NOTE_SESSION_COOKIES: ${{ secrets.NOTE_SESSION_COOKIES }}
           GITHUB_ACTIONS: "true"
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          FORCE_RUN: "${{ inputs.force_run }}"
           PYTHONIOENCODING: "utf-8"
           PYTHONUTF8: "1"
           PYTHONUNBUFFERED: "1"
