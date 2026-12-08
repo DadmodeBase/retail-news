@@ -1,11 +1,13 @@
 """
 config.py
-neta_gatherer 全体で使う設定値・定数を一元管理するモジュール。
+neta_gatherer 全体で使う設定値・定数・共通正規化ヘルパーを一元管理するモジュール。
 挙動を変えたいときは基本的にこのファイルだけを編集すればよい。
 """
 
-import os
 import datetime
+import os
+import re
+import unicodedata
 from dotenv import load_dotenv
 
 # ---------------------------------------------------------------------------
@@ -14,14 +16,25 @@ from dotenv import load_dotenv
 JST = datetime.timezone(datetime.timedelta(hours=9))
 PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
 
-def find_file(filename, subdirs=("config", "note", "")):
+
+def find_file(filename, subdirs=("config", "")):
     """PROJECT_ROOT 配下の複数ディレクトリからファイルを探す"""
     for sub in subdirs:
         path = os.path.join(PROJECT_ROOT, sub, filename)
         if os.path.exists(path):
             return path
     return os.path.join(PROJECT_ROOT, filename)
+
+
+def normalize_key(text):
+    """タグ・企業名比較用の正規化（#・記号・全半角・大小文字の揺れを吸収）"""
+    t = unicodedata.normalize("NFKC", text or "").lstrip("#").upper()
+    return re.sub(r"[\W_]", "", t)
 
 
 _env_path = find_file(".env")
@@ -34,10 +47,16 @@ EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
 EMAIL_RECEIVER = os.getenv("EMAIL_RECEIVER")
 DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID")
 IS_GITHUB_ACTIONS = bool(os.getenv("GITHUB_ACTIONS"))
+GITHUB_EVENT_NAME = os.getenv("GITHUB_EVENT_NAME", "")
+
+# GitHub Actions の schedule（バックアップcron）が大幅遅延して深夜・翌早朝に暴発するのを防ぐ許可時間帯（JST）
+# ※ GAS からの workflow_dispatch やローカル手動実行には適用しない
+SCHEDULE_ALLOWED_HOURS_JST = (9, 19)  # 09:00 以上 19:00 未満のみ許可
 
 REPORTS_DIR = os.path.join(PROJECT_ROOT, "content", "reports")
+POSTS_DIR = os.path.join(PROJECT_ROOT, "content", "posts")
 MAPPING_PATH = os.path.join(PROJECT_ROOT, "content", "docs", "retail_url_mapping.md")
-PUBLISHED_DIR = os.path.join(PROJECT_ROOT, "content", "posts", "published")
+PUBLISHED_DIR = os.path.join(POSTS_DIR, "published")
 HEADERS_DIR = os.path.join(PROJECT_ROOT, "assets", "headers")
 LOGS_DIR = os.path.join(PROJECT_ROOT, "logs")
 HISTORY_FILENAME = "processed_history.json"
@@ -56,7 +75,7 @@ GEMINI_MODELS = [
     "gemini-flash-latest",       # サブ7：常に最新安定版を指す公式エイリアス
     "gemini-flash-lite-latest",  # サブ8：軽量版公式エイリアス
 ]
-GEMINI_HTTP_TIMEOUT_MS = 45000
+GEMINI_HTTP_TIMEOUT_MS = 35000
 
 # ---------------------------------------------------------------------------
 # note
@@ -74,11 +93,6 @@ NOTE_MAGAZINE_KEY = "mc924a8f6067c"
 #   2. 記事の対象となる企業名・サービス名のみ（無理な穴埋めはしない）
 NOTE_TAG_LIMIT = 7
 NOTE_MUST_TAGS = ["フィールドマーケティング"]
-
-# 以下の補完リストは使用しない（後方互換のため空リストとして保持）
-NOTE_RELEVANT_KEYWORDS = []
-NOTE_FALLBACK_TAGS = []
-NOTE_BASE_TAGS = []
 
 # ---------------------------------------------------------------------------
 # ニュースソース
@@ -137,29 +151,29 @@ EXCLUDE_KEYWORDS = [
     "受講募集", "出展社募集", "記念イベント", "記念セミナー",
 ]
 
-# 除外するURLパス（全フィード対象）
-#   流通ニュースの /store/ は「出店・新設・開店」情報のカテゴリ
+# 除外するURLパス（全フィード対象：イベント案内および各媒体の新店・店舗オープンカテゴリを一元管理）
 EXCLUDE_URL_PATTERNS = [
-    "/seminar/", "/event/", "/webinar/",
+    "/seminar/",
+    "/event/",
+    "/webinar/",
+    "/newopen/",
     "ryutsuu.biz/store/",
+    "diamond-rm.net/store/",
 ]
 
 # ---------------------------------------------------------------------------
 # 新規出店・オープン記事の除外（タイトル判定）
 #   旗艦店・新業態も含め、店舗の開店系ニュースは一律で除外する。
 # ---------------------------------------------------------------------------
-# タイトルにこれが含まれていれば無条件で除外
 STORE_OPENING_WORDS = [
     "オープン", "OPEN", "開店", "出店", "新店", "号店", "開業",
     "グランドオープン", "リニューアルオープン", "プレオープン",
 ]
-# 「オープン」を含んでも出店ではない語（誤除外を防ぐ）
 STORE_OPENING_IGNORE = [
     "オープンイノベーション", "オープンAPI", "オープンソース", "オープンデータ",
     "オープン化", "オープンプラットフォーム", "オープンハウス", "オープンポジション",
     "OPENAI", "オープンAI", "OPEN API", "OPENSOURCE",
 ]
-# 「新設」「開設」などは物流センター等にも使うため、店舗系の語と同時に出たときだけ除外
 STORE_CONTEXT_WORDS = [
     "店", "ストア", "ショップ", "SC", "ショッピングセンター", "モール",
     "薬局", "売場", "売り場", "大型店", "大店",

@@ -1,4 +1,4 @@
-﻿# 🛠️ 自作自動化ツール一覧 (Tools)
+# 🛠️ 自作自動化ツール一覧 (Tools)
 
 このディレクトリは、**人間やスクリプトが直接実行するPython自動化ツール**を管理する場所です。
 
@@ -16,10 +16,11 @@
   - `Double_Click_Me.bat` をダブルクリック（または `python resize_images.py` を実行）
   - リサイズされた画像が `assets/headers/` に出力されます。
 
-### 2. [ネタ収集ツール (neta_gatherer)](./neta_gatherer/)
-- **役割**: PR TIMESやリテールニュースのRSSを自動巡回し、Geminiで要約レポートを作成・メール送信・note下書き作成を行うプログラム。
-- **メインファイル**: `neta_gatherer.py` / `note_publisher.py`
-- **保存先**: `content/reports/`, `assets/headers/`
+### 2. [ネタ収集・note自動配信ツール (neta_gatherer)](./neta_gatherer/)
+- **役割**: リテールニュースのRSSを自動巡回し、Geminiで解説レポートを作成・note自動公開・メール送信を行うプログラム。
+- **メインファイル**: `neta_gatherer.py` / `content_generator.py` / `news_fetcher.py` / `note_publisher.py` / `storage.py`
+- **定刻トリガー**: `gas_trigger.gs`（Google Apps Script から毎日お昼前に GitHub Actions `workflow_dispatch` を定刻起動）
+- **保存先**: `content/reports/`, `content/docs/retail_url_mapping.md`
 
 ---
 

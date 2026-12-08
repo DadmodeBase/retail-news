@@ -1,6 +1,6 @@
 """
 content_generator.py
-Gemini API でデイリーレポート・週間まとめ・X投稿案を生成するモジュール。
+Gemini API でデイリーレポート・週間まとめ・X投稿案を生成し、note用タグを構築するモジュール。
 """
 
 import datetime
@@ -9,7 +9,6 @@ import os
 import random
 import re
 import time
-import unicodedata
 
 from google import genai
 from google.genai import types
@@ -18,6 +17,26 @@ import config
 
 _client = None
 _preferred_model = None
+
+_REPORT_SCHEMA = types.Schema(
+    type=types.Type.OBJECT,
+    properties={
+        "article_title": types.Schema(
+            type=types.Type.STRING,
+            description="対象企業名・サービス名を【】で囲んで冒頭に付けた記事タイトル",
+        ),
+        "target_entities": types.Schema(
+            type=types.Type.ARRAY,
+            items=types.Schema(type=types.Type.STRING),
+            description="記事で取り上げた具体的な企業名・サービス名のみの配列（1要素につき1社・1サービス）",
+        ),
+        "daily_report": types.Schema(
+            type=types.Type.STRING,
+            description="記事タイトルを冒頭に含めないレポート本文（小見出しは ### を使用）",
+        ),
+    },
+    required=["article_title", "target_entities", "daily_report"],
+)
 
 
 def _http_options():
@@ -34,13 +53,17 @@ def _get_client():
     return _client
 
 
-def _generate(contents, json_mode=False, max_retries_per_model=2, delay=2):
+def _generate(contents, response_schema=None, max_retries_per_model=2, delay=2):
     """過負荷時はリトライし、ダメなら次の候補モデルへ自動フォールバックする。"""
     global _preferred_model
     client = _get_client()
     http_opts = _http_options()
-    if json_mode:
-        cfg = types.GenerateContentConfig(response_mime_type="application/json", http_options=http_opts)
+    if response_schema is not None:
+        cfg = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=response_schema,
+            http_options=http_opts,
+        )
     else:
         cfg = types.GenerateContentConfig(http_options=http_opts)
     last_exc = None
@@ -82,17 +105,29 @@ def _generate(contents, json_mode=False, max_retries_per_model=2, delay=2):
 
 def _parse_report_json(text):
     """{"article_title", "daily_report", "target_entities"} を取り出し、重複タイトルを除去する"""
+    raw = (text or "").strip()
+    data = None
     try:
-        data = json.loads(re.search(r"\{.*\}", text, re.DOTALL).group())
-    except Exception as e:
-        print(f"[エラー] Geminiの出力をJSONとして解析できませんでした: {e}")
-        return None
+        data = json.loads(raw)
+    except Exception:
+        m = re.search(r"\{.*\}", raw, re.DOTALL)
+        if m:
+            try:
+                data = json.loads(m.group())
+            except Exception as e:
+                print(f"[エラー] Geminiの出力をJSONとして解析できませんでした: {e}")
+                return None
+        else:
+            print("[エラー] Geminiの出力にJSONオブジェクトが含まれていません。")
+            return None
+
     title = (data.get("article_title") or "").strip()
     body = (data.get("daily_report") or "").strip()
     if not title or not body:
         return None
     if body.startswith(title):
         body = body[len(title):].strip()
+
     raw_entities = data.get("target_entities")
     entities = []
     if isinstance(raw_entities, list):
@@ -102,12 +137,26 @@ def _parse_report_json(text):
     return {"article_title": title, "daily_report": body, "target_entities": entities}
 
 
+def _format_articles_context(articles):
+    """ニュース一覧（タイトル・URL・概要文）をプロンプト用テキストへ整形する"""
+    blocks = []
+    for idx, a in enumerate(articles, 1):
+        title = a.get("title", "").strip()
+        link = a.get("link", "").strip()
+        summary = (a.get("summary") or "").strip()
+        if summary:
+            blocks.append(f"[{idx}] {title}\nURL: {link}\n概要: {summary}")
+        else:
+            blocks.append(f"[{idx}] {title}\nURL: {link}")
+    return "\n\n".join(blocks)
+
+
 # ---------------------------------------------------------------------------
 # デイリーレポート
 # ---------------------------------------------------------------------------
 def generate_daily_report(articles):
     print("Geminiでレポートを生成しています...")
-    context = "\n".join(f"- {a['title']}: {a['link']}" for a in articles)
+    context = _format_articles_context(articles)
     prompt = f"""
 あなたはフィールドマーケティングの専門家です。以下の最新ニュースから3つのトピックスを選び、デイリーレポートを作成してください。
 
@@ -122,7 +171,7 @@ def generate_daily_report(articles):
 
 【アウトプット構成ルール】
 - `article_title`: トピックで取り上げた対象企業名・サービス名のみを【】で囲み、`／` 区切りで冒頭に付けた魅力的な記事タイトル（例: 【イオン／ファミマ／コープ】...）
-- `target_entities`: 記事の主な対象となる具体的な企業名・サービス名のみのリスト（業態名や「ドラッグストア」「物流DX」等の一般名詞は含めない）
+- `target_entities`: 記事の主な対象となる具体的な企業名・サービス名のみの配列（1要素につき必ず1社・1サービスずつ独立させること。業態名や「ドラッグストア」「物流DX」等の一般名詞は含めない）
 - `daily_report`: 記事本文（※記事タイトルは本文冒頭に含めず、全体概要から書き始めてください）
 
 【本文（daily_report）の構成】
@@ -133,21 +182,14 @@ def generate_daily_report(articles):
     - 空行
     - ソースURL（そのまま記載）
     - 空行
-    - 本文：専門家としての解説コラム（各300〜400文字。市場背景、フィールドマーケティングへの具体的なインパクト、今後の展望や取るべきアクション。無駄な装飾語は排除）。
+    - 本文：専門家としての解説コラム（各300〜400文字。各ニュースの「概要」にある事実・数値・施策内容を正確に踏まえ、市場背景、フィールドマーケティングへの具体的なインパクト、現場で取るべきアクションを解説。タイトルからの憶測や無意味な一般論の水増し・装飾語は排除）。
 
 【文体・書式ルール】
 - レポート全体は1600〜1800文字（最大でも2000文字以内）。
 - 句点（。）ごとに改行し、2〜3文ごとに空行を入れて読みやすくしてください。
 - リンクはURLをそのまま記載してください。
-
-出力は以下のJSON形式でお願いします。
-{{
-  "article_title": "タイトル（対象企業名・サービス名を【】で囲む）",
-  "target_entities": ["企業名・サービス名1", "企業名・サービス名2", "企業名・サービス名3"],
-  "daily_report": "全体概要から始まるレポート本文全文（### 小見出しを使用）"
-}}
 """
-    return _parse_report_json(_generate(prompt, json_mode=True).text)
+    return _parse_report_json(_generate(prompt, response_schema=_REPORT_SCHEMA).text)
 
 
 # ---------------------------------------------------------------------------
@@ -169,7 +211,7 @@ def generate_weekly_summary(now_jst):
     context = "\n\n".join(reports)
     prompt = f"""
 あなたはフィールドマーケティングの専門家です。過去1週間に作成した以下の記事まとめを参照し、
-一般消費者を対象として、暮らしの身近な部分に影響が出そうな内容をお知らせ・共有する記事を作成してください。
+一般消費者や現場実務者を対象として、暮らしや売場の身近な部分に影響が出そうな動きを整理・共有する週間まとめ記事を作成してください。
 店舗の新規出店・オープンに関する話題は取り上げないでください。
 
 【過去1週間の記事内容】
@@ -177,6 +219,7 @@ def generate_weekly_summary(now_jst):
 
 【アウトプット構成ルール】
 - `article_title`: 【週間まとめ】暮らしを変えるリテール最新トレンド（{now_jst.strftime('%m/%d')}週）
+- `target_entities`: 今週の注目トピックとして本文で重点的に取り上げた具体的な企業名・サービス名のみの配列（1要素につき1社・1サービス、最大6件。一般名詞は含めない）
 - `daily_report`: 記事本文（※記事タイトルは本文冒頭に含めず、全体俯瞰から書き始めてください）
 
 【本文（daily_report）の構成】
@@ -187,14 +230,8 @@ def generate_weekly_summary(now_jst):
 【文体・書式ルール】
 - 文字数：2000文字程度
 - 句点ごとに改行、2〜3文ごとに空行。
-
-出力は以下のJSON形式でお願いします。
-{{
-  "article_title": "タイトル",
-  "daily_report": "全体俯瞰から始まるレポート本文全文（### 小見出しを使用）"
-}}
 """
-    return _parse_report_json(_generate(prompt, json_mode=True).text)
+    return _parse_report_json(_generate(prompt, response_schema=_REPORT_SCHEMA).text)
 
 
 # ---------------------------------------------------------------------------
@@ -213,14 +250,9 @@ _PROTECTED_MIDDOT_NAMES = [
 _HEADING_IGNORE_WORDS = ("日刊", "週間まとめ", "テスト")
 
 
-def _norm_entity_key(text):
-    t = unicodedata.normalize("NFKC", text or "").lstrip("#").upper()
-    return re.sub(r"[\W_]", "", t)
-
-
 def _entity_alias_key(text):
     """法人格・HD表記ゆれ（例: クリエイトSD と クリエイトSDホールディングス）を同一視するキー"""
-    key = _norm_entity_key(text)
+    key = config.normalize_key(text)
     for suffix in ("ホールディングス", "HOLDINGS", "HD", "株式会社", "株"):
         if key.endswith(suffix) and len(key) > len(suffix):
             key = key[:-len(suffix)]
@@ -233,72 +265,68 @@ def _clean_entity_name(name):
 
 
 def _split_entity_text(raw):
+    """中黒を含む固有名詞（ドン・キホーテ等）を保護しつつ、区切り記号で企業名を個別分割する"""
     text = (raw or "").strip()
     if not text:
         return []
-    if "/" in text or "／" in text:
-        parts = re.split(r"[/／、,，&＆]+", text)
-    else:
-        placeholders = {}
-        protected = text
-        for idx, name in enumerate(_PROTECTED_MIDDOT_NAMES):
-            if name in protected:
-                token = f"__MIDDOT_{idx}__"
-                protected = protected.replace(name, token)
-                placeholders[token] = name
-        parts = re.split(r"[/／、・,，\s&＆]+", protected)
-        restored = []
-        for p in parts:
-            for tok, orig in placeholders.items():
-                p = p.replace(tok, orig)
-            restored.append(p)
-        parts = restored
-    return [c for c in (_clean_entity_name(p) for p in parts) if c and len(c) <= 20]
+
+    placeholders = {}
+    protected = text
+    for idx, name in enumerate(_PROTECTED_MIDDOT_NAMES):
+        if name in protected:
+            token = f"__MIDDOT_{idx}__"
+            protected = protected.replace(name, token)
+            placeholders[token] = name
+
+    parts = re.split(r"[/／、・,，&＆]+", protected)
+    restored = []
+    for p in parts:
+        for tok, orig in placeholders.items():
+            p = p.replace(tok, orig)
+        cleaned = _clean_entity_name(p)
+        if cleaned and len(cleaned) <= 20:
+            restored.append(cleaned)
+    return restored
 
 
 def build_note_tags(article_title, body_text="", target_entities=None):
     """
     note用ハッシュタグ（上限 NOTE_TAG_LIMIT 個 = 7個、下限なし）を生成する。
     1. 「フィールドマーケティング」（最優先・固定必須）
-    2. 記事の対象となる企業名・サービス名のみ（一般語やフォールバックでの穴埋めはしない）
+    2. target_entities（構造化出力された対象企業名・サービス名）を第一優先で採用
+    3. タイトルの【】および（空の場合のみ）本文の ### 【】 から不足分を補完
     """
     must_tags = [t for t in config.NOTE_MUST_TAGS if t]
     seen_norm = {_entity_alias_key(t) for t in must_tags}
     entities = []
 
     def _add_entity(raw_name):
-        c = _clean_entity_name(raw_name)
-        if not c or len(c) > 20:
-            return
-        if any(k in c for k in _HEADING_IGNORE_WORDS):
-            return
-        key = _entity_alias_key(c)
-        if key and key not in seen_norm:
-            seen_norm.add(key)
-            entities.append(c)
+        for item in _split_entity_text(raw_name):
+            if any(k in item for k in _HEADING_IGNORE_WORDS):
+                continue
+            key = _entity_alias_key(item)
+            if key and key not in seen_norm:
+                seen_norm.add(key)
+                entities.append(item)
 
-    # 1. タイトルの【】から企業名・サービス名を抽出
-    title_m = re.search(r"【(.*?)】", article_title or "")
-    if title_m and not any(k in title_m.group(1) for k in _HEADING_IGNORE_WORDS):
-        for item in _split_entity_text(title_m.group(1)):
-            _add_entity(item)
-
-    # 2. target_entities（Geminiが構造化出力した対象企業名・サービス名）を追加
+    # 1. Gemini が構造化出力した target_entities を最優先で採用
     if isinstance(target_entities, list):
         for item in target_entities:
             if isinstance(item, str):
-                for sub in _split_entity_text(item):
-                    _add_entity(sub)
+                _add_entity(item)
     elif isinstance(target_entities, str):
-        for sub in _split_entity_text(target_entities):
-            _add_entity(sub)
+        _add_entity(target_entities)
 
-    # 3. タイトル・target_entities から取れなかった場合のみ、本文の ### 【...】 小見出しから補完
+    # 2. タイトルの【】から補完（重複は _entity_alias_key で自動除外）
+    title_m = re.search(r"【(.*?)】", article_title or "")
+    if title_m and not any(k in title_m.group(1) for k in _HEADING_IGNORE_WORDS):
+        _add_entity(title_m.group(1))
+
+    # 3. 万一両方から取れなかった場合のみ、本文の ### 【...】 小見出しから補完
     if not entities and body_text:
         for bm in re.finditer(r"^###\s+【(.*?)】", body_text, re.MULTILINE):
             if not any(k in bm.group(1) for k in _HEADING_IGNORE_WORDS):
-                for item in _split_entity_text(bm.group(1)):
-                    _add_entity(item)
+                _add_entity(bm.group(1))
 
     return (must_tags + entities)[:config.NOTE_TAG_LIMIT]
 
@@ -306,6 +334,23 @@ def build_note_tags(article_title, body_text="", target_entities=None):
 # ---------------------------------------------------------------------------
 # X投稿案
 # ---------------------------------------------------------------------------
+def _resolve_mapped_article_path(raw_name):
+    """retail_url_mapping.md 内のファイル名を reports / published / posts 配下から解決する"""
+    rel = (raw_name or "").replace("`", "").strip()
+    if not rel:
+        return None
+    base = os.path.basename(rel)
+    candidates = [
+        os.path.join(config.REPORTS_DIR, base),
+        os.path.join(config.PUBLISHED_DIR, base),
+        os.path.join(config.POSTS_DIR, rel),
+    ]
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
 def _load_note_articles():
     articles = []
     if not os.path.exists(config.MAPPING_PATH):
@@ -318,9 +363,10 @@ def _load_note_articles():
                 parts = [p.strip() for p in line.split("|")]
                 if len(parts) < 4:
                     continue
-                path = os.path.join(config.PUBLISHED_DIR, os.path.basename(parts[1].replace("`", "")))
-                if parts[3].startswith("https://note.com") and os.path.exists(path):
-                    articles.append({"file": path, "url": parts[3]})
+                url = parts[3]
+                path = _resolve_mapped_article_path(parts[1])
+                if url.startswith("https://note.com") and path:
+                    articles.append({"file": path, "url": url})
     except Exception as e:
         print(f"retail_url_mapping.md の読み込みに失敗しました: {e}")
     return articles
@@ -341,9 +387,9 @@ def _article_date(article):
 
 def generate_x_posts(today_report, today_url=""):
     print("X（Twitter）用の投稿案を生成しています...")
-    note_articles = _load_note_articles()
+    note_articles = [a for a in _load_note_articles() if a["url"] != today_url]
     today = datetime.datetime.now(config.JST).date()
-    recent = [a for a in note_articles if today - datetime.timedelta(days=14) <= _article_date(a) <= today]
+    recent = [a for a in note_articles if today - datetime.timedelta(days=14) <= _article_date(a) < today]
     pool = recent if len(recent) >= 2 else note_articles
     selected = random.sample(pool, 2) if len(pool) >= 2 else pool
 
@@ -356,12 +402,12 @@ def generate_x_posts(today_report, today_url=""):
     url_text = today_url or "[本日のnoteのURL]"
     prompt = f"""
 あなたはリテールDXとフィールドマーケティングの専門家です。
-本日のレポートと過去のレポートを元に、X（Twitter）で1日に3回投稿するためのポスト案を作成してください。
+本日のレポートと過去の記事を元に、X（Twitter）で1日に3回投稿するためのポスト案を作成してください。
 
 【本日のレポート】
 {today_report}
 
-【過去のレポート（再放送用）】
+【過去のnote記事（再紹介用）】
 {chr(10).join(past)}
 
 【アウトプット要件】
@@ -376,19 +422,19 @@ def generate_x_posts(today_report, today_url=""):
 ・専門家としての鋭い視点や、現場の人が「なるほど」と思う気づきを含めること。
 ・プレーンテキストで、以下のフォーマットで出力してください。
 
-【本日のX投稿スケジュール案】
+【本日のX投稿案】
 
-① 朝（本日の記事紹介）
+① 本日の新着記事（昼・公開直後）
 (ポスト本文)
 (今日のURL)
 
-② 昼（過去記事の再紹介）
+② 過去記事ピックアップ（夕方・夜）
 (ポスト本文)
-(過去記事のURL)
+(過去記事1のURL)
 
-③ 晩（過去記事の再紹介）
+③ 過去記事ピックアップ（翌朝・通勤時間帯）
 (ポスト本文)
-(過去記事のURL)
+(過去記事2のURL)
 """
     try:
         return _generate(prompt).text.strip()

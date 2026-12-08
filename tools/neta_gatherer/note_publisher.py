@@ -11,33 +11,26 @@ Playwright で note に記事を投稿し、ハッシュタグ・マガジンを
 
 import json
 import os
+import re
 import sys
 sys.dont_write_bytecode = True
-import re
 import time
-import unicodedata
 
 import requests
 from playwright.sync_api import sync_playwright
 
 import config
 
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-_EDITOR_URL_RE = re.compile(r"editor\.note\.com|/edit|/new")
 _NOTE_KEY_RE = re.compile(r"/(?:notes|n)/(n[0-9a-z]{6,})")
 _TAG_INPUT_SEL = 'input[aria-owns="hashtag-search-result"], input[placeholder*="ハッシュタグ"]'
+
+# 後方互換エイリアス（実体は config.normalize_key に一元化）
+norm_tag = config.normalize_key
 
 
 # ---------------------------------------------------------------------------
 # 共通ユーティリティ
 # ---------------------------------------------------------------------------
-def norm_tag(tag):
-    """タグ比較用の正規化（#・記号・全半角・大小文字の揺れを吸収）"""
-    t = unicodedata.normalize("NFKC", tag or "").lstrip("#").upper()
-    return re.sub(r"[\W_]", "", t)
-
-
 def _normalize_cookies(cookies):
     """クライアント側期限切れ判定による破棄を防ぐため、期限を未来日時に延長する"""
     if not isinstance(cookies, list):
@@ -72,6 +65,11 @@ def load_cookies():
     return None
 
 
+def has_cookie_config():
+    """note投稿用のCookie設定が存在するかどうか"""
+    return bool(os.getenv("NOTE_SESSION_COOKIES") or os.path.exists(config.NOTE_COOKIE_PATH))
+
+
 def _cleanup_old_logs(max_files=6, max_age_days=7):
     """logs/ 内の古いデバッグファイルを削除し、最新数回分のみを保持する"""
     try:
@@ -97,7 +95,7 @@ def _cleanup_old_logs(max_files=6, max_age_days=7):
 
 
 def _save_debug(page, label):
-    """失敗時の画面とDOMを logs/ に保存（GitHub Actions では artifact として回収）"""
+    """失敗時の画面とDOMを logs/ に保存"""
     try:
         os.makedirs(config.LOGS_DIR, exist_ok=True)
         base = os.path.join(config.LOGS_DIR, f"note_{label}_{int(time.time())}")
@@ -241,7 +239,6 @@ _JS_CLICK_EXACT_SUGGESTION = """
   const clean = s => (s || '').trim().replace(/^#/, '');
   const items = [...list.querySelectorAll('[role="option"], li, button')];
   for (const el of items) {
-    // 候補テキスト先頭がタグと完全一致し、その後ろが件数表示などの非文字のみの場合
     const t = clean(el.textContent);
     if (t === tag || new RegExp('^' + tag.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '[\\\\s\\\\d,.万件]*$').test(t)) {
       el.click();
@@ -273,14 +270,12 @@ def _type_tag(page, tag):
 
 def _add_tag(page, tag):
     """1つのタグを登録する。サジェスト誤選択を避けるため複数の方法を順に試す。"""
-    # 方法1: 入力直後（サジェスト表示前）にEnter
     inp = _type_tag(page, tag)
     inp.press("Enter")
     page.wait_for_timeout(900)
     if _is_registered(page, tag):
         return True
 
-    # 方法2: サジェストの中から完全一致の候補をクリック
     inp = _type_tag(page, tag)
     page.wait_for_timeout(1500)
     if page.evaluate(_JS_CLICK_EXACT_SUGGESTION, tag):
@@ -288,7 +283,6 @@ def _add_tag(page, tag):
         if _is_registered(page, tag):
             return True
 
-    # 方法3: サジェストを閉じてからEnter
     inp = _type_tag(page, tag)
     page.wait_for_timeout(1500)
     inp.press("Escape")
@@ -366,7 +360,6 @@ def apply_tags(page, tags):
         if _is_registered(page, tag):
             print(f"   [OK] #{tag}（登録済み）")
             continue
-        # 上限に達していたら、こちらが指定していないタグを外す
         current = _registered_tags(page)
         if len(current) >= config.NOTE_TAG_LIMIT:
             extras = [t for t in current if norm_tag(t) not in wanted]
@@ -394,7 +387,6 @@ _JS_MAGAZINE = """
   const target = norm(name);
   const root = document.querySelector('main') || document.body;
   const all = [...root.querySelectorAll('*')].filter(el => norm(el.textContent) === target);
-  // 同じテキストを持つ子要素がない「最も内側」の要素だけを残す
   const leaves = all.filter(el => ![...el.children].some(c => norm(c.textContent) === target));
   for (const leaf of leaves) {
     let p = leaf.parentElement;
@@ -409,7 +401,7 @@ _JS_MAGAZINE = """
         b.click();
         return 'clicked';
       }
-      if (btns.length > 1) break;  // 他のマガジンの行まで広がったら打ち切り
+      if (btns.length > 1) break;
     }
   }
   return 'not_found';
@@ -489,7 +481,11 @@ def _with_browser(fn, headless=True):
                 "--disable-gpu",
             ],
         )
-        context = browser.new_context(user_agent=_UA, viewport={"width": 1280, "height": 900}, locale="ja-JP")
+        context = browser.new_context(
+            user_agent=config.USER_AGENT,
+            viewport={"width": 1280, "height": 900},
+            locale="ja-JP",
+        )
         context.add_cookies(cookies)
         page = context.new_page()
         try:
@@ -498,18 +494,11 @@ def _with_browser(fn, headless=True):
             _save_debug(page, "error")
             raise
         finally:
-            try:
-                page.close()
-            except Exception:
-                pass
-            try:
-                context.close()
-            except Exception:
-                pass
-            try:
-                browser.close()
-            except Exception:
-                pass
+            for obj in (page, context, browser):
+                try:
+                    obj.close()
+                except Exception:
+                    pass
 
 
 # ---------------------------------------------------------------------------
@@ -519,7 +508,7 @@ def check_today_published_on_note(date_str):
     """noteの公開APIを確認し、指定日付（YYYY-MM-DD）に既に公開された記事があれば返す"""
     try:
         url = f"https://note.com/api/v2/creators/{config.NOTE_USER}/contents?kind=note&page=1"
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=15)
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=15)
         if r.status_code != 200:
             return None
         data = r.json().get("data", {})
@@ -538,7 +527,7 @@ def check_today_published_on_note(date_str):
 def fetch_public_tags(note_key):
     for page_no in (1, 2):
         url = f"https://note.com/api/v2/creators/{config.NOTE_USER}/contents?kind=note&page={page_no}"
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=15)
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=15)
         r.raise_for_status()
         for c in r.json().get("data", {}).get("contents", []):
             if c.get("key") == note_key:
@@ -548,15 +537,16 @@ def fetch_public_tags(note_key):
 
 def fetch_magazine_note_keys(magazine_key):
     url = f"https://note.com/api/v1/layout/magazine/{magazine_key}/section?page=1"
-    r = requests.get(url, headers={"User-Agent": _UA}, timeout=15)
+    r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=15)
     r.raise_for_status()
     return set(re.findall(r'"key":"(n[0-9a-z]{6,})"', r.text))
 
 
-def verify_published(note_key, tags, magazine_key, attempts=4, interval=20):
-    """反映ラグを考慮して数回ポーリングし、(不足タグ, マガジン反映可否) を返す"""
+def verify_published(note_key, tags, magazine_key, wait_schedule=(5, 10, 15)):
+    """反映ラグを考慮して段階バックオフでポーリングし、(不足タグ, マガジン反映可否) を返す"""
     missing, mag_ok = list(tags), not magazine_key
-    for i in range(attempts):
+    total_attempts = len(wait_schedule) + 1
+    for i in range(total_attempts):
         try:
             public = fetch_public_tags(note_key)
             if public is not None:
@@ -568,8 +558,8 @@ def verify_published(note_key, tags, magazine_key, attempts=4, interval=20):
                 break
         except Exception as e:
             print(f"   [注意] 公開APIでの検証に失敗: {e}")
-        if i < attempts - 1:
-            time.sleep(interval)
+        if i < len(wait_schedule):
+            time.sleep(wait_schedule[i])
     return missing, mag_ok
 
 
@@ -663,7 +653,6 @@ def publish_with_verification(title, body_text, header_image_path, tags,
 
 
 if __name__ == "__main__":
-    # 単体テスト（下書き保存のみ）
     print(publish_to_note(
         "【テスト投稿】リテール自動化システムの検証記事",
         "これは自動投稿システムのテスト記事です。\n\n### 概要\nテスト本文です。",
