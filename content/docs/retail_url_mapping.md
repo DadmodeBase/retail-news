@@ -204,3 +204,4 @@
 | `2026-12-09-daily-report.md` | 【アトレ・キリンHD・中野区／イオンリテール・花王・コーセー／カインズ・蔦屋書店】流通業界の最新事業戦略と協業動向レポート | https://note.com/cool_hyena6987/n/n31625a300c02 |
 | `2026-12-10-daily-report.md` | 【大創産業／イオングローバルSCM／ニシムタ】海外チャネル開拓と現場DX・物流自動化に見る小売最前線の構造改革 | https://note.com/cool_hyena6987/n/nab807a1d5e03 |
 | `2026-12-11-daily-report.md` | 【アインホールディングス／イオングローバルSCM／イオン】処方箋単価上昇によるアインHD増収増益と流通DX・ポイント戦略に学ぶ現場マーケティング | https://note.com/cool_hyena6987/n/nd86afaffdc21 |
+| `2026-12-12-daily-report.md` | 【ローソン／パルコ・トランザクション／シモハナ物流】モバイルオーダー実証と独自MD提携・自動倉庫導入に見る小売サプライチェーン革新 | https://note.com/cool_hyena6987/n/ndd48be0de132 |

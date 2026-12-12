@@ -22,7 +22,16 @@ from playwright.sync_api import sync_playwright
 import config
 
 _NOTE_KEY_RE = re.compile(r"/(?:notes|n)/(n[0-9a-z]{6,})")
+_TITLE_SEL = 'textarea[placeholder*="記事タイトル"], [data-placeholder*="記事タイトル"]'
 _TAG_INPUT_SEL = 'input[aria-owns="hashtag-search-result"], input[placeholder*="ハッシュタグ"]'
+_MODAL_CLOSE_SEL = (
+    '.ReactModalPortal button[aria-label="閉じる"], '
+    '.ReactModalPortal button:has-text("閉じる"), '
+    '[role="dialog"] button[aria-label="閉じる"], '
+    '[role="dialog"] button:has-text("閉じる"), '
+    '[aria-modal="true"] button[aria-label="閉じる"], '
+    '[aria-modal="true"] button:has-text("閉じる")'
+)
 
 # 後方互換エイリアス（実体は config.normalize_key に一元化）
 norm_tag = config.normalize_key
@@ -114,11 +123,18 @@ def _extract_key(url):
 
 
 def _close_modal(page):
+    """モーダル・ダイアログ内の「閉じる」ボタンのみを閉じる（ヘッダーのエディタ終了ボタンは押さない）"""
     try:
-        btn = page.locator('button[aria-label="閉じる"], button:has-text("閉じる")').first
-        if btn.count() > 0 and btn.is_visible():
+        buttons = page.locator(_MODAL_CLOSE_SEL)
+        count = min(buttons.count(), 5)
+        for i in range(count):
+            btn = buttons.nth(i)
+            if not btn.is_visible():
+                continue
+            if btn.evaluate("el => !!el.closest('header')"):
+                continue
             btn.click()
-            page.wait_for_timeout(800)
+            page.wait_for_timeout(500)
     except Exception:
         pass
 
@@ -133,18 +149,17 @@ def _open_new_editor(page):
     except Exception:
         page.goto("https://note.com/notes/new", wait_until="load", timeout=60000)
 
-    title_sel = 'textarea[placeholder*="記事タイトル"], [data-placeholder*="記事タイトル"]'
-    deadline = time.time() + 20
+    deadline = time.time() + 30
     while time.time() < deadline:
         if "/login" in page.url:
             raise PermissionError("セッションCookieの有効期限が切れています。login_note_local.py で再ログインしてください。")
-        if re.search(r"/notes/n[0-9a-z]+/edit", page.url):
-            break
         try:
-            if page.locator(title_sel).first.is_visible():
+            if page.locator(_TITLE_SEL).first.is_visible():
                 break
         except Exception:
             pass
+        if re.search(r"/notes/n[0-9a-z]+/edit", page.url):
+            _close_modal(page)
         page.wait_for_timeout(1000)
 
     if "/login" in page.url:
@@ -154,9 +169,8 @@ def _open_new_editor(page):
 
 def _fill_title(page, title):
     print("2. タイトルを入力しています...")
-    sel = 'textarea[placeholder*="記事タイトル"], [data-placeholder*="記事タイトル"]'
-    page.wait_for_selector(sel, timeout=30000)
-    page.locator(sel).first.fill(title)
+    page.wait_for_selector(_TITLE_SEL, timeout=30000)
+    page.locator(_TITLE_SEL).first.fill(title)
     page.wait_for_timeout(800)
 
 
