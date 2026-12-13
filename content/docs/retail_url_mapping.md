@@ -205,3 +205,4 @@
 | `2026-12-10-daily-report.md` | 【大創産業／イオングローバルSCM／ニシムタ】海外チャネル開拓と現場DX・物流自動化に見る小売最前線の構造改革 | https://note.com/cool_hyena6987/n/nab807a1d5e03 |
 | `2026-12-11-daily-report.md` | 【アインホールディングス／イオングローバルSCM／イオン】処方箋単価上昇によるアインHD増収増益と流通DX・ポイント戦略に学ぶ現場マーケティング | https://note.com/cool_hyena6987/n/nd86afaffdc21 |
 | `2026-12-12-daily-report.md` | 【ローソン／パルコ・トランザクション／シモハナ物流】モバイルオーダー実証と独自MD提携・自動倉庫導入に見る小売サプライチェーン革新 | https://note.com/cool_hyena6987/n/ndd48be0de132 |
+| `2026-12-13-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/13週） | https://note.com/cool_hyena6987/n/n07c96f32c82d |
