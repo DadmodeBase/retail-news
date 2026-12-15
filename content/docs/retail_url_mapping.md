@@ -207,3 +207,4 @@
 | `2026-12-12-daily-report.md` | 【ローソン／パルコ・トランザクション／シモハナ物流】モバイルオーダー実証と独自MD提携・自動倉庫導入に見る小売サプライチェーン革新 | https://note.com/cool_hyena6987/n/ndd48be0de132 |
 | `2026-12-13-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/13週） | https://note.com/cool_hyena6987/n/n07c96f32c82d |
 | `2026-12-14-daily-report.md` | 【コスモス薬品／オークワ／大創産業】ドラッグストアの業態再定義と現場DX・海外チャネル拡張戦略の最新動向 | https://note.com/cool_hyena6987/n/n6e5f3d2c362a |
+| `2026-12-15-daily-report.md` | 【神戸物産／ヤマザワ／ロジスティード】店舗DXと物流可視化で攻める小売現場の新戦略 | https://note.com/cool_hyena6987/n/n5ac0a24a9bbd |
