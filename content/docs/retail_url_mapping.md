@@ -208,3 +208,4 @@
 | `2026-12-13-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/13週） | https://note.com/cool_hyena6987/n/n07c96f32c82d |
 | `2026-12-14-daily-report.md` | 【コスモス薬品／オークワ／大創産業】ドラッグストアの業態再定義と現場DX・海外チャネル拡張戦略の最新動向 | https://note.com/cool_hyena6987/n/n6e5f3d2c362a |
 | `2026-12-15-daily-report.md` | 【神戸物産／ヤマザワ／ロジスティード】店舗DXと物流可視化で攻める小売現場の新戦略 | https://note.com/cool_hyena6987/n/n5ac0a24a9bbd |
+| `2026-12-16-daily-report.md` | 【ローソン／アスクル／クリエイトエス・ディー・スギ薬局・ウエルシア薬局】デジタル接客からサプライチェーン改革、地域インフラ構築まで進む流通・小売の最新戦略 | https://note.com/cool_hyena6987/n/n7fe1236ea664 |
