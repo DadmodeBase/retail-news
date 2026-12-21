@@ -39,9 +39,14 @@ _REPORT_SCHEMA = types.Schema(
 )
 
 
-def _http_options():
+def _model_option(model, key, default=None):
+    return getattr(config, "GEMINI_MODEL_OPTIONS", {}).get(model, {}).get(key, default)
+
+
+def _http_options(timeout_ms=None):
+    default_timeout = getattr(config, "GEMINI_HTTP_TIMEOUT_MS", 35000)
     return types.HttpOptions(
-        timeout=getattr(config, "GEMINI_HTTP_TIMEOUT_MS", 45000),
+        timeout=timeout_ms if timeout_ms is not None else default_timeout,
         retry_options=types.HttpRetryOptions(attempts=1),
     )
 
@@ -49,23 +54,19 @@ def _http_options():
 def _get_client():
     global _client
     if _client is None:
-        _client = genai.Client(api_key=config.GEMINI_API_KEY, http_options=_http_options())
+        default_timeout = getattr(config, "GEMINI_HTTP_TIMEOUT_MS", 35000)
+        opts = getattr(config, "GEMINI_MODEL_OPTIONS", {})
+        max_timeout = max(
+            [default_timeout, *(o.get("timeout_ms", 0) for o in opts.values() if isinstance(o, dict))]
+        )
+        _client = genai.Client(api_key=config.GEMINI_API_KEY, http_options=_http_options(max_timeout))
     return _client
 
 
-def _generate(contents, response_schema=None, max_retries_per_model=2, delay=2):
+def _generate(contents, response_schema=None, task="report", max_retries_per_model=2, delay=2):
     """過負荷時はリトライし、ダメなら次の候補モデルへ自動フォールバックする。"""
     global _preferred_model
     client = _get_client()
-    http_opts = _http_options()
-    if response_schema is not None:
-        cfg = types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=response_schema,
-            http_options=http_opts,
-        )
-    else:
-        cfg = types.GenerateContentConfig(http_options=http_opts)
     last_exc = None
 
     models = list(config.GEMINI_MODELS)
@@ -73,8 +74,23 @@ def _generate(contents, response_schema=None, max_retries_per_model=2, delay=2):
         models = [_preferred_model] + [m for m in models if m != _preferred_model]
 
     for model in models:
-        print(f"Gemini API 呼び出し中 (モデル: {model})...")
+        timeout_ms = _model_option(model, "timeout_ms", getattr(config, "GEMINI_HTTP_TIMEOUT_MS", 35000))
+        thinking_key = "report_thinking_level" if task == "report" else "x_post_thinking_level"
+        thinking_level = _model_option(model, thinking_key)
+        thinking_retried_without_cfg = False
+
+        print(
+            f"Gemini API 呼び出し中 (モデル: {model}, 思考: {thinking_level or 'default'}, "
+            f"タイムアウト: {timeout_ms // 1000}秒)..."
+        )
         for attempt in range(max_retries_per_model):
+            cfg_kwargs = {"http_options": _http_options(timeout_ms)}
+            if response_schema is not None:
+                cfg_kwargs["response_mime_type"] = "application/json"
+                cfg_kwargs["response_schema"] = response_schema
+            if thinking_level:
+                cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=thinking_level)
+            cfg = types.GenerateContentConfig(**cfg_kwargs)
             try:
                 resp = client.models.generate_content(model=model, contents=contents, config=cfg)
                 _preferred_model = model
@@ -82,6 +98,16 @@ def _generate(contents, response_schema=None, max_retries_per_model=2, delay=2):
             except Exception as e:
                 last_exc = e
                 msg = str(e).upper()
+                if (
+                    thinking_level
+                    and not thinking_retried_without_cfg
+                    and "INVALID_ARGUMENT" in msg
+                    and "THINKING" in msg
+                ):
+                    print(f"[注意] モデル「{model}」の thinking_config 指定が無効なため、デフォルト設定で再試行します。")
+                    thinking_level = None
+                    thinking_retried_without_cfg = True
+                    continue
                 if any(k in msg for k in ["404", "NOT_FOUND", "NOT FOUND", "UNKNOWN MODEL"]):
                     print(f"[注意] モデル「{model}」は利用できません。次の候補へ切り替えます。")
                     break
@@ -152,6 +178,161 @@ def _format_articles_context(articles):
 
 
 # ---------------------------------------------------------------------------
+# 文体検証・改行整形
+# ---------------------------------------------------------------------------
+_OPEN_BRACKETS = set("「『（(")
+_CLOSE_BRACKETS = set("」』）)")
+_POLITE_END_RE = re.compile(r"(?:です|ます|ました|ません|でしょう|ください|でしょうか|ございます)$")
+
+
+def _split_sentences_jp(text):
+    """括弧の入れ子深度を考慮し、深度0の句点「。」ごとに文へ分割する"""
+    s = (text or "").strip()
+    if not s:
+        return []
+    sentences = []
+    buf = []
+    depth = 0
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        buf.append(ch)
+        if ch in _OPEN_BRACKETS:
+            depth += 1
+        elif ch in _CLOSE_BRACKETS and depth > 0:
+            depth -= 1
+        elif ch == "。" and depth == 0:
+            while i + 1 < n and s[i + 1] in _CLOSE_BRACKETS:
+                i += 1
+                buf.append(s[i])
+            seg = "".join(buf).strip()
+            if seg:
+                sentences.append(seg)
+            buf = []
+        i += 1
+    rest = "".join(buf).strip()
+    if rest:
+        sentences.append(rest)
+    return sentences
+
+
+def _group_sentences(sentences):
+    """文リストを2〜3文ずつの段落にまとめる（5文→2+3、6文→2+2+2、7文→2+2+3）"""
+    n = len(sentences)
+    if n <= 3:
+        return [sentences] if sentences else []
+    if n == 4:
+        return [sentences[:2], sentences[2:]]
+    groups = []
+    i = 0
+    while i < n:
+        rem = n - i
+        if rem == 3:
+            groups.append(sentences[i:i + 3])
+            break
+        groups.append(sentences[i:i + 2])
+        i += 2
+    return groups
+
+
+def _format_section_text(section_lines):
+    """見出し・URLを除いた本文ブロックを、句点ごと改行＋2〜3文ごとの空行へ整形する"""
+    raw_block = "\n".join(section_lines).strip()
+    if not raw_block:
+        return []
+    raw_paras = [p.strip() for p in re.split(r"\n\s*\n", raw_block) if p.strip()]
+    parsed_paras = []
+    for p in raw_paras:
+        joined = "".join(line.strip() for line in p.splitlines() if line.strip())
+        sents = _split_sentences_jp(joined)
+        if sents:
+            parsed_paras.append(sents)
+    if not parsed_paras:
+        return []
+
+    total_sents = sum(len(p) for p in parsed_paras)
+    single_sent_paras = sum(1 for p in parsed_paras if len(p) == 1)
+    need_regroup = (
+        (total_sents >= 4 and single_sent_paras > len(parsed_paras) / 2)
+        or any(len(p) >= 5 for p in parsed_paras)
+    )
+    if need_regroup:
+        all_sents = [sent for p in parsed_paras for sent in p]
+        groups = _group_sentences(all_sents)
+    else:
+        groups = parsed_paras
+    return ["\n".join(g) for g in groups]
+
+
+def _format_report_body(body_text):
+    """見出し・URL行を独立ブロックとして保持しつつ、本文の改行・段落を整える"""
+    normalized = (body_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        return ""
+    blocks = []
+    text_buf = []
+
+    def _flush_buf():
+        if text_buf:
+            blocks.extend(_format_section_text(text_buf))
+            text_buf.clear()
+
+    for line in normalized.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("### ") or re.match(r"^https?://\S+$", stripped):
+            _flush_buf()
+            blocks.append(stripped)
+        else:
+            text_buf.append(line)
+    _flush_buf()
+    return "\n\n".join(blocks)
+
+
+def _is_polite_style(body_text):
+    """見出し・URL行を除く本文の句点終わり文のうち、7割以上が敬体（です・ます調）か判定する"""
+    prose_lines = []
+    for line in (body_text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("### ") or re.match(r"^https?://\S+$", stripped):
+            continue
+        prose_lines.append(stripped)
+    sents = _split_sentences_jp("".join(prose_lines))
+    ended_sents = [s for s in sents if "。" in s]
+    if len(ended_sents) < 4:
+        return True
+    polite_count = 0
+    for s in ended_sents:
+        core = s.rstrip("".join(_CLOSE_BRACKETS)).rstrip("。")
+        if _POLITE_END_RE.search(core):
+            polite_count += 1
+    return (polite_count / len(ended_sents)) >= 0.7
+
+
+def _generate_report_with_style_guard(prompt):
+    """レポートを生成・整形し、常体になっていた場合は敬体指定を強めて1回だけ再生成する"""
+    result = _parse_report_json(_generate(prompt, response_schema=_REPORT_SCHEMA, task="report").text)
+    if not result:
+        return None
+    result["daily_report"] = _format_report_body(result["daily_report"])
+    if _is_polite_style(result["daily_report"]):
+        return result
+
+    print("[警告] 生成記事が常体（だ・である調）になったため、敬体（です・ます調）で再生成します...")
+    retry_prompt = (
+        prompt
+        + "\n\n【重要・再指示】\n"
+        + "直前の出力が「だ・である調（常体）」になっていました。"
+        + "必ずすべての文末を「です・ます・ました・でしょう」などの敬体（です・ます調）に統一して書き直してください。\n"
+    )
+    retry_result = _parse_report_json(_generate(retry_prompt, response_schema=_REPORT_SCHEMA, task="report").text)
+    if not retry_result:
+        return result
+    retry_result["daily_report"] = _format_report_body(retry_result["daily_report"])
+    return retry_result
+
+
+# ---------------------------------------------------------------------------
 # デイリーレポート
 # ---------------------------------------------------------------------------
 def generate_daily_report(articles):
@@ -184,12 +365,14 @@ def generate_daily_report(articles):
     - 空行
     - 本文：専門家としての解説コラム（各300〜400文字。各ニュースの「概要」にある事実・数値・施策内容を正確に踏まえ、市場背景、フィールドマーケティングへの具体的なインパクト、現場で取るべきアクションを解説。タイトルからの憶測や無意味な一般論の水増し・装飾語は排除）。
 
-【文体・書式ルール】
+【文体・書式ルール（厳守）】
+- 文体は必ず「です・ます調（敬体）」で統一してください。「だ・である調（常体）」は一切使用禁止です。
 - レポート全体は1600〜1800文字（最大でも2000文字以内）。
-- 句点（。）ごとに改行し、2〜3文ごとに空行を入れて読みやすくしてください。
+- 句点（。）ごとに改行し、2〜3文を1段落として段落間に空行を1つ入れてください（1文ごとに空行を入れないでください）。
+- 同じ語の重複（「狙う狙いだ」等）や不自然な日本語を避け、自然で読みやすいビジネスコラム調に推敲してください。
 - リンクはURLをそのまま記載してください。
 """
-    return _parse_report_json(_generate(prompt, response_schema=_REPORT_SCHEMA).text)
+    return _generate_report_with_style_guard(prompt)
 
 
 # ---------------------------------------------------------------------------
@@ -227,11 +410,13 @@ def generate_weekly_summary(now_jst):
 2. 注目トピックの深掘り（3〜4つ。各トピックのタイトルは必ず `### ` から始まるh3小見出し）
 3. まとめ
 
-【文体・書式ルール】
+【文体・書式ルール（厳守）】
+- 文体は必ず「です・ます調（敬体）」で統一してください。「だ・である調（常体）」は一切使用禁止です。
 - 文字数：2000文字程度
-- 句点ごとに改行、2〜3文ごとに空行。
+- 句点（。）ごとに改行し、2〜3文を1段落として段落間に空行を1つ入れてください（1文ごとに空行を入れないでください）。
+- 同じ語の重複や不自然な日本語を避け、自然で読みやすい文章に推敲してください。
 """
-    return _parse_report_json(_generate(prompt, response_schema=_REPORT_SCHEMA).text)
+    return _generate_report_with_style_guard(prompt)
 
 
 # ---------------------------------------------------------------------------
@@ -448,7 +633,7 @@ def generate_x_posts(today_report, today_url=""):
 (過去記事2のURL)
 """
     try:
-        return _generate(prompt).text.strip()
+        return _generate(prompt, task="x_post").text.strip()
     except Exception as e:
         print(f"X投稿案の生成に失敗しました: {e}")
         return ""

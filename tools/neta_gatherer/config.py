@@ -65,18 +65,40 @@ HISTORY_FILENAME = "processed_history.json"
 # ---------------------------------------------------------------------------
 # Gemini
 # ---------------------------------------------------------------------------
+# モデル優先順（無料枠対象・公式リリースが新しい順）
 GEMINI_MODELS = [
-    "gemini-3.8-flash",          # メイン
-    "gemini-3.7-flash",          # サブ1
-    "gemini-3.6-flash",          # サブ2
-    "gemini-3.5-flash",          # サブ3
-    "gemini-3-flash-preview",    # サブ4
-    "gemini-3.5-flash-lite",     # サブ5
-    "gemini-3.1-flash-lite",     # サブ6
-    "gemini-flash-latest",       # サブ7：常に最新安定版を指す公式エイリアス
-    "gemini-flash-lite-latest",  # サブ8：軽量版公式エイリアス
+    "gemini-helium",             # メイン（2026/12/18）
+    "gemini-4-hydrogen",         # サブ1（2026/11/12）
+    "gemini-3.8-flash",          # サブ2（2026/09/02）
+    "gemini-3.7-flash",          # サブ3（2026/08/13）
+    "gemini-3.6-flash",          # サブ4（2026/07/21）
+    "gemini-3.5-flash-lite",     # サブ5（2026/07/21）
+    "gemini-3.5-flash",          # サブ6（2026/05/19）
+    "gemini-3.1-flash-lite",     # サブ7（2026/05/07）
+    "gemini-3-flash-preview",    # サブ8（2025/12/17）
+    "gemini-flash-latest",       # サブ9：常に最新安定版を指す公式エイリアス
+    "gemini-flash-lite-latest",  # サブ10：軽量版公式エイリアス
 ]
 GEMINI_HTTP_TIMEOUT_MS = 35000
+
+# モデル別のタイムアウト（ミリ秒）とタスク別思考レベル
+# ※ thinking_level 指定に対応する上位モデルのみ明示。未指定モデルはデフォルト値を使用。
+GEMINI_MODEL_OPTIONS = {
+    "gemini-helium": {
+        "timeout_ms": 120000,
+        "report_thinking_level": "HIGH",
+        "x_post_thinking_level": "LOW",
+    },
+    "gemini-4-hydrogen": {
+        "timeout_ms": 120000,
+        "report_thinking_level": "HIGH",
+        "x_post_thinking_level": "LOW",
+    },
+    "gemini-3.8-flash": {"timeout_ms": 45000},
+    "gemini-3.7-flash": {"timeout_ms": 45000},
+    "gemini-3.6-flash": {"timeout_ms": 45000},
+    "gemini-3.5-flash": {"timeout_ms": 45000},
+}
 
 # ---------------------------------------------------------------------------
 # note
