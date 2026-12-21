@@ -213,3 +213,4 @@
 | `2026-12-18-daily-report.md` | 【アスクル／イオン／OICグループ】サイバー攻撃からの再成長戦略とPB値下げ、調味料メーカー買収によるサプライチェーン強化の動向 | https://note.com/cool_hyena6987/n/n1fe365578102 |
 | `2026-12-19-daily-report.md` | 【スギホールディングス／ドラッグイレブン／オークワ】ドラッグストアの1兆円企業拡大と子会社化、現場DXの動向 | https://note.com/cool_hyena6987/n/n2fc36bb9dc62 |
 | `2026-12-20-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/20週） | https://note.com/cool_hyena6987/n/n4bfa56a72f3d |
+| `2026-12-21-daily-report.md` | 【大和ハウス工業／平和堂／パン・パシフィック・インターナショナルホールディングス】物流施設の防災活用、PB新体制への移行、電子マネーの不正アクセス問題に関する動向分析 | https://note.com/cool_hyena6987/n/n91ef3db95bcb |
