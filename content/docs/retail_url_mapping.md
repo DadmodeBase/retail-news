@@ -216,3 +216,4 @@
 | `2026-12-21-daily-report.md` | 【セブン-イレブン／ミツカン／イオン】大手流通・メーカーにおけるAI活用による業務改革、組織機能の集約、および環境配慮型店舗の展開に関する動向分析 | https://note.com/cool_hyena6987/n/n7670c95c1078 |
 | `2026-12-22-daily-report.md` | 【キリン堂／国分グループ本社／日本通運】生鮮強化による客数拡大と基幹AI刷新・回収物流可視化が切り拓く現場革新 | https://note.com/cool_hyena6987/n/n58181b4b448e |
 | `2026-12-23-daily-report.md` | 【コーナン商事／イオン九州／シノプス／オークワ／クリエイトSD】事業再編と自動納品DX、取引適正化が迫る店頭運営の転換 | https://note.com/cool_hyena6987/n/n4e99d0dd07b1 |
+| `2026-12-24-daily-report.md` | 【アインHD／オークワ／シノプス／上組／サンリツ】調剤連携・AI自動納品・物流M&Aで進む現場DXと供給網強化 | https://note.com/cool_hyena6987/n/n63d1e390a698 |
