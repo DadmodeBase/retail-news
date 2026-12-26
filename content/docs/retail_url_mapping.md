@@ -218,3 +218,4 @@
 | `2026-12-23-daily-report.md` | 【コーナン商事／イオン九州／シノプス／オークワ／クリエイトSD】事業再編と自動納品DX、取引適正化が迫る店頭運営の転換 | https://note.com/cool_hyena6987/n/n4e99d0dd07b1 |
 | `2026-12-24-daily-report.md` | 【アインHD／オークワ／シノプス／上組／サンリツ】調剤連携・AI自動納品・物流M&Aで進む現場DXと供給網強化 | https://note.com/cool_hyena6987/n/n63d1e390a698 |
 | `2026-12-25-daily-report.md` | 【ツルハHD／スーパーバリュー／JPR】AI方針整備・店舗発信DX・物流統合で加速する現場生産性改革 | https://note.com/cool_hyena6987/n/nf85eb4a1aff4 |
+| `2026-12-26-daily-report.md` | 【ジョイフル本田／アークランズ／ファミリーマート／富士薬品】ホームセンター大型統合とコンビニ営業刷新、ドラッグストアの地域連携に見る現場戦略 | https://note.com/cool_hyena6987/n/na8b7308e910f |
