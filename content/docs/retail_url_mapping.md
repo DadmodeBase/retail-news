@@ -219,3 +219,4 @@
 | `2026-12-24-daily-report.md` | 【アインHD／オークワ／シノプス／上組／サンリツ】調剤連携・AI自動納品・物流M&Aで進む現場DXと供給網強化 | https://note.com/cool_hyena6987/n/n63d1e390a698 |
 | `2026-12-25-daily-report.md` | 【ツルハHD／スーパーバリュー／JPR】AI方針整備・店舗発信DX・物流統合で加速する現場生産性改革 | https://note.com/cool_hyena6987/n/nf85eb4a1aff4 |
 | `2026-12-26-daily-report.md` | 【ジョイフル本田／アークランズ／ファミリーマート／富士薬品】ホームセンター大型統合とコンビニ営業刷新、ドラッグストアの地域連携に見る現場戦略 | https://note.com/cool_hyena6987/n/na8b7308e910f |
+| `2026-12-27-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/27週） | https://note.com/cool_hyena6987/n/n47385f196f44 |
