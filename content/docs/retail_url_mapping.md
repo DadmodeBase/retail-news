@@ -220,3 +220,4 @@
 | `2026-12-25-daily-report.md` | 【ツルハHD／スーパーバリュー／JPR】AI方針整備・店舗発信DX・物流統合で加速する現場生産性改革 | https://note.com/cool_hyena6987/n/nf85eb4a1aff4 |
 | `2026-12-26-daily-report.md` | 【ジョイフル本田／アークランズ／ファミリーマート／富士薬品】ホームセンター大型統合とコンビニ営業刷新、ドラッグストアの地域連携に見る現場戦略 | https://note.com/cool_hyena6987/n/na8b7308e910f |
 | `2026-12-27-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/27週） | https://note.com/cool_hyena6987/n/n47385f196f44 |
+| `2026-12-28-daily-report.md` | 【コスモス薬品／クスリのアオキ／クリエイト／吉野家ホールディングス／日立製作所】増収続くドラッグ決算分析、ラーメン事業統合、AI供給網改革 | https://note.com/cool_hyena6987/n/n53da6bed1c61 |
