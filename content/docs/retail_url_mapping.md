@@ -222,3 +222,4 @@
 | `2026-12-27-daily-report.md` | 【週間まとめ】暮らしを変えるリテール最新トレンド（12/27週） | https://note.com/cool_hyena6987/n/n47385f196f44 |
 | `2026-12-28-daily-report.md` | 【コスモス薬品／クスリのアオキ／クリエイト／吉野家ホールディングス／日立製作所】増収続くドラッグ決算分析、ラーメン事業統合、AI供給網改革 | https://note.com/cool_hyena6987/n/n53da6bed1c61 |
 | `2026-12-29-daily-report.md` | 【クスリのアオキ／イオン／ジョイフル本田・アークランズ】小売流通業界の構造改革と事業戦略の動向 | https://note.com/cool_hyena6987/n/nac52d280e2c2 |
+| `2026-12-30-daily-report.md` | 【ライフ／メルシャン／サッポロビール】健康価値の証明と商品刷新・新商品投入に学ぶ売場実行戦略 | https://note.com/cool_hyena6987/n/nc7d62af86692 |
