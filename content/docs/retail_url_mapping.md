@@ -225,3 +225,4 @@
 | `2026-12-30-daily-report.md` | 【ライフ／メルシャン／サッポロビール】健康価値の証明と商品刷新・新商品投入に学ぶ売場実行戦略 | https://note.com/cool_hyena6987/n/nc7d62af86692 |
 | `2026-12-31-daily-report.md` | 【セブン-イレブン／ファミリーマート／ローソン／OICグループ／ロピア／シーマック／ワタミ】成熟市場での収益化と水産強化、M&Aが動かす最新動向 | https://note.com/cool_hyena6987/n/n90bbb3aafe21 |
 | `2027-01-01-daily-report.md` | 【総務省／ジュンテンドー】パン支出額の地域差と半世紀続く地域密着ホームセンター戦略 | https://note.com/cool_hyena6987/n/n4e97e5582584 |
+| `2027-01-02-daily-report.md` | 【ライフコーポレーション／メイクマン／ENSENS株式会社】店内製造MD・売場づくり・運営承継に学ぶ店舗戦略 | https://note.com/cool_hyena6987/n/n615c746fcc4f |
